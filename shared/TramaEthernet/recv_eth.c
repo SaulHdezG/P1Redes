@@ -1,6 +1,7 @@
 /*Escucha todos los paquetes ethernet que llegan, pero se*/
 /*desea el que le corresponde*/
 #include "eth.h"
+#include <sys/utsname.h>
 int main(int argc, char *argv[])
 {
   int sockfd, i, iTramaLen;
@@ -12,6 +13,8 @@ int main(int argc, char *argv[])
   struct sockaddr saddr;
   struct ifreq sirDatos;
   int iEtherType;
+  struct utsname uts;
+  uname(&uts);
 
   if (argc != 2)
   {
@@ -51,7 +54,14 @@ int main(int argc, char *argv[])
     saddr_size = sizeof saddr;
     iTramaLen = recvfrom(sockfd, sbBufferEther, BUF_SIZ, 0, &saddr, (socklen_t *)(&saddr_size));
     /*Recibe todo lo que llegue. Llegara el paquete a otras capas dentro del host?*/
+    char *nombreHost = uts.nodename;
+    char *destinoEnTrama = (char *)(sbBufferEther + 14);
 
+    if (strcmp(nombreHost, destinoEnTrama) == 0)
+    {
+      printf("Este mensaje es para mi (%s)\n", nombreHost);
+      
+    }
     if (iLaTramaEsParaMi(sbBufferEther, &sirDatos))
     {
       printf("\nContenido de la trama recibida:\n");

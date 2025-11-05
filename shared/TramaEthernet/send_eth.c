@@ -7,7 +7,7 @@ int main(int argc, char *argv[])
   struct ifreq sirDatos;
   int i, iLen, iLenHeader, iLenTotal, iIndex;
   /*Buffer en donde estara almacenada la trama*/
-  byte sbBufferEther[BUF_SIZ], sbMac[6];
+  byte sbBufferEther[BUF_SIZ], sbMac[6], trama[BUF_SIZ];
   /*Para facilitar, hay una estructura para la cabecera Ethernet*/
   /*La cabecera Ethernet (psehHeaderEther) y sbBufferEther apuntan a lo mismo*/
   struct ether_header *psehHeaderEther = (struct ether_header *)sbBufferEther;
@@ -18,7 +18,7 @@ int main(int argc, char *argv[])
                  "en ETHER_TYPE (eth.h); es posible cambiar la longitud o hacer que "
                  "sea variable, para esto ultimo tener cuidado.";
 
-  if (argc != 3)
+  if (argc != 4)
   {
     printf("Error en argumentos.\n\n");
     printf("seth INTERFACE MAC-DESTINO (Formato XXXXXXXXXXXX sin :).\n");
@@ -114,6 +114,38 @@ int main(int argc, char *argv[])
   socket_address.sll_addr[3] = sbMac[3];
   socket_address.sll_addr[4] = sbMac[4];
   socket_address.sll_addr[5] = sbMac[5];
+
+  // Copiar MAC destino (6 bytes)
+  memcpy(trama, sbMac, 6);
+
+  // Copiar MAC origen (6 bytes)
+  memcpy(trama + 6, sirDatos.ifr_hwaddr.sa_data, 6);
+
+  // Ethertype (2 bytes) - por ejemplo usar 0x88B5
+  trama[12] = 0x88;
+  trama[13] = 0xB5;
+
+  // Copiar el mensaje en el payload
+  memcpy(trama + 14, argv[3], strlen(argv[3]));
+
+  // Total de bytes enviados = 14 + longitud del mensaje
+  int totalBytes = 14 + strlen(argv[3]);
+
+  // Si la trama es menor a 60 bytes, rellenar padding
+  while (totalBytes < 60)
+    trama[totalBytes++] = 0;
+  int prueba;
+
+  prueba = sendto(sockfd, trama, totalBytes, 0,
+                  (struct sockaddr *)&socket_address,
+                  sizeof(struct sockaddr_ll));
+
+  if (prueba < 0)
+    printf("FALLO AL ENVIAR\n");
+
+  printf("\nContenido enviado: \n\n");
+  vImprimeTrama(sbBufferEther);
+  /*
   iLen = sendto(sockfd, sbBufferEther, iLenTotal, 0, (struct sockaddr *)&socket_address, sizeof(struct sockaddr_ll));
   if (iLen < 0)
     printf("Send failed\n");
