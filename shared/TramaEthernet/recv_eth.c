@@ -105,7 +105,7 @@ int main(int argc, char *argv[])
       }
       // Copiar mensaje
       iLenHeader = sizeof(struct ether_header) + ETHER_TYPE;
-      /*
+      /* Falta arreglar la mac de salida
              Primero copiamos la MAC propia dentro del payload
       for (i = 0; i < 6; i++)
       {

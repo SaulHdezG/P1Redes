@@ -143,6 +143,7 @@ int main(int argc, char *argv[])
   // Se pone en 0 el buffer
   memset(recivTrama, 0, BUF_SIZ);
   saddr_size = sizeof saddr;
+  // Checar que falta para que llegue el mensaje de la mac
   recvfrom(sockfd, recivTrama, BUF_SIZ, 0, &saddr, (socklen_t *)(&saddr_size));
   do
   {
