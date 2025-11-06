@@ -19,7 +19,7 @@ int main(int argc, char *argv[])
   struct utsname uts;
   uname(&uts);
 
-  char rpsMsj[] = " :mi MAC para que me envies el mensaje ";
+  char rpsMsj[] = "Te envio mi MAC para que me envies el mensaje ";
   if (argc != 2)
   {
     printf("Error en argumentos.\n\n");
@@ -45,7 +45,7 @@ int main(int argc, char *argv[])
     sirDatos.ifr_name[i] = argv[1][i]; // la direccion mac que se manda se guarda en sirDatos
   if (ioctl(sockfd, SIOCGIFHWADDR, &sirDatos) < 0)
     perror("SIOCGIFHWADDR"); // Devuélveme la dirección MAC de la interfaz cuyo nombre está en sirDatos.ifr_name
-
+  iIndex = sirDatos.ifr_ifindex;
   /*Se imprime la MAC del host*/
   printf("Direccion MAC de la interfaz de entrada aaa: %02x:%02x:%02x:%02x:%02x:%02x\n",
          (byte)(sirDatos.ifr_hwaddr.sa_data[0]), (byte)(sirDatos.ifr_hwaddr.sa_data[1]),
@@ -104,15 +104,15 @@ int main(int argc, char *argv[])
         exit(1);
       }
       // Copiar mensaje
-      iLenHeader = sizeof(struct ether_header);
-
-      /* Primero copiamos la MAC propia dentro del payload */
+      iLenHeader = sizeof(struct ether_header) + ETHER_TYPE;
+      /*
+             Primero copiamos la MAC propia dentro del payload
       for (i = 0; i < 6; i++)
       {
         envioMac[iLenHeader + i] = ((uint8_t *)&sirDatos.ifr_hwaddr.sa_data)[i];
       }
 
-      /* Luego copiamos el mensaje después de esos 6 bytes */
+       Luego copiamos el mensaje después de esos 6 bytes
       for (j = 0; rpsMsj[j] && (i + j < ETHER_TYPE); j++)
       {
         envioMac[iLenHeader + i + j] = rpsMsj[j];
@@ -124,9 +124,19 @@ int main(int argc, char *argv[])
         envioMac[iLenHeader + k] = ' ';
         k++;
       }
-
+      */
       /* Longitud total de la cabecera + payload */
-      iLenHeader = sizeof(struct ether_header) + ETHER_TYPE;
+      for (i = 0; ((rpsMsj[i]) && (i < ETHER_TYPE)); i++)
+        envioMac[iLenHeader + i] = rpsMsj[i];
+      if (i < ETHER_TYPE)
+      { /*Rellenamos con espacios en blanco*/
+        while (i < ETHER_TYPE)
+        {
+          envioMac[iLenHeader + i] = ' ';
+          i++;
+        }
+      }
+      iLenHeader = iLenHeader + i;
 
       /* Tipo de protocolo */
       eh->ether_type = htons(ETHER_TYPE);
@@ -140,17 +150,15 @@ int main(int argc, char *argv[])
       /*Procedemos al envio de la trama*/
       socket_address.sll_ifindex = iIndex;
       socket_address.sll_halen = ETH_ALEN;
-      memcpy(socket_address.sll_addr, sbBufferEther + 6, 6);
-      printf("\nContenido de la trama enviada:\n\n");
-      vImprimeTrama(envioMac);
-      /*
+      memcpy(socket_address.sll_addr, macDestino, 6);
+
       iLen = sendto(sockfd, envioMac, iLenTotal, 0, (struct sockaddr *)&socket_address, sizeof(struct sockaddr_ll));
       if (iLen < 0)
-        printf("Send failed\n");
+        printf("El enviodddd de la MAC falló \n");
       printf("\nContenido de la trama enviada:\n\n");
       vImprimeTrama(envioMac);
-      */
     }
+
     /*
     if (iLaTramaEsParaMi(sbBufferEther, &sirDatos))
     {

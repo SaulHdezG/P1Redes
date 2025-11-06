@@ -7,10 +7,12 @@ int main(int argc, char *argv[])
   struct ifreq sirDatos;
   int i, iLen, iLenHeader, iLenTotal, iIndex;
   /*Buffer en donde estara almacenada la trama*/
-  byte sbBufferEther[BUF_SIZ], sbMac[6], trama[BUF_SIZ];
+  byte sbBufferEther[BUF_SIZ], sbMac[6], trama[BUF_SIZ], recivTrama[BUF_SIZ];
   /*Para facilitar, hay una estructura para la cabecera Ethernet*/
   /*La cabecera Ethernet (psehHeaderEther) y sbBufferEther apuntan a lo mismo*/
   struct ether_header *psehHeaderEther = (struct ether_header *)sbBufferEther;
+  int saddr_size;
+  struct sockaddr saddr;
   struct sockaddr_ll socket_address;
   /*Mensaje a enviar*/
   char scMsj2[] = " Mandame tu MAC para que te envie un mensaje";
@@ -88,23 +90,21 @@ int main(int argc, char *argv[])
     close(sockfd);
     exit(1);
   }
-  int indiceNombreHost = 0;
 
   // Copiar nombre
   for (i = 0; (argv[3][i] && i < ETHER_TYPE); i++)
   {
     sbBufferEther[iLenHeader + i] = argv[3][i];
-    indiceNombreHost++;
   }
 
   // Copiar mensaje
-  for (i = 0; (scMsj2[i] && (i + indiceNombreHost) < ETHER_TYPE); i++)
+  for (i = 0; (scMsj2[i] && (i + strlen(argv[3])) < ETHER_TYPE); i++)
   {
-    sbBufferEther[iLenHeader + indiceNombreHost + i] = scMsj2[i];
+    sbBufferEther[iLenHeader + strlen(argv[3]) + i] = scMsj2[i];
   }
 
   // Rellenar
-  int k = indiceNombreHost + i;
+  int k = strlen(argv[3]) + i;
   while (k < ETHER_TYPE)
   {
     sbBufferEther[iLenHeader + k] = ' ';
@@ -133,12 +133,26 @@ int main(int argc, char *argv[])
   socket_address.sll_addr[4] = sbMac[4];
   socket_address.sll_addr[5] = sbMac[5];
 
+  // Se envia la solicitud para la MAC
   iLen = sendto(sockfd, sbBufferEther, iLenTotal, 0, (struct sockaddr *)&socket_address, sizeof(struct sockaddr_ll));
   if (iLen < 0)
     printf("Send failed\n");
   printf("\nContenido de la trama enviada:\n\n");
   vImprimeTrama(sbBufferEther);
   /*Cerramos*/
+  // Se pone en 0 el buffer
+  memset(recivTrama, 0, BUF_SIZ);
+  saddr_size = sizeof saddr;
+  recvfrom(sockfd, recivTrama, BUF_SIZ, 0, &saddr, (socklen_t *)(&saddr_size));
+  do
+  {
+    if (iLaTramaEsParaMi(recivTrama, &sirDatos))
+    {
+      printf("\nContenido de la trama recibida:\n");
+      vImprimeTrama(sbBufferEther);
+    }
+  } while (1);
+
   close(sockfd);
   return 0;
 }
