@@ -13,10 +13,11 @@ int main(int argc, char *argv[])
   struct ether_header *psehHeaderEther = (struct ether_header *)sbBufferEther;
   struct sockaddr_ll socket_address;
   /*Mensaje a enviar*/
-  char scMsj[] = "En este arreglo de tipo char se coloca el mensaje que se enviara al "
-                 "host deseado. La longitud maxima del mensaje es de 256 bytes dado "
-                 "en ETHER_TYPE (eth.h); es posible cambiar la longitud o hacer que "
-                 "sea variable, para esto ultimo tener cuidado.";
+  char scMsj2[] = " Mandame tu MAC para que te envie un mensaje";
+  char scMsj1[] = "En este arreglo de tipo char se coloca el mensaje que se enviara al "
+                  "host deseado. La longitud maxima del mensaje es de 256 bytes dado "
+                  "en ETHER_TYPE (eth.h); es posible cambiar la longitud o hacer que "
+                  "sea variable, para esto ultimo tener cuidado.";
 
   if (argc != 4)
   {
@@ -81,29 +82,46 @@ int main(int argc, char *argv[])
   /*Antes de colocar la longitud de la trama o ETHER_TYPE, colocamos*/
   /*el payload que basicamente es rellenar de letras el mensaje*/
   iLenHeader = sizeof(struct ether_header);
-  if (strlen(scMsj) > ETHER_TYPE)
+  if (strlen(scMsj2) > ETHER_TYPE)
   {
     printf("El mensaje debe ser mas corto o incremente ETHER_TYPE\n");
     close(sockfd);
     exit(1);
   }
-  for (i = 0; ((scMsj[i]) && (i < ETHER_TYPE)); i++)
-    sbBufferEther[iLenHeader + i] = scMsj[i];
-  if (i < ETHER_TYPE)
-  { /*Rellenamos con espacios en blanco*/
-    while (i < ETHER_TYPE)
-    {
-      sbBufferEther[iLenHeader + i] = ' ';
-      i++;
-    }
+  int indiceNombreHost = 0;
+
+  // Copiar nombre
+  for (i = 0; (argv[3][i] && i < ETHER_TYPE); i++)
+  {
+    sbBufferEther[iLenHeader + i] = argv[3][i];
+    indiceNombreHost++;
   }
-  iLenHeader = iLenHeader + i;
-  /*Tipo de protocolo o la longitud del paquete*/
+
+  // Copiar mensaje
+  for (i = 0; (scMsj2[i] && (i + indiceNombreHost) < ETHER_TYPE); i++)
+  {
+    sbBufferEther[iLenHeader + indiceNombreHost + i] = scMsj2[i];
+  }
+
+  // Rellenar
+  int k = indiceNombreHost + i;
+  while (k < ETHER_TYPE)
+  {
+    sbBufferEther[iLenHeader + k] = ' ';
+    k++;
+  }
+
+  /* Longitud total de la cabecera + payload */
+  iLenHeader = sizeof(struct ether_header) + ETHER_TYPE;
+
+  /* Tipo de protocolo */
   psehHeaderEther->ether_type = htons(ETHER_TYPE);
-  /*Finalmente FCS*/
+
+  /* Agregar FCS (4 bytes en 0) */
   for (i = 0; i < 4; i++)
     sbBufferEther[iLenHeader + i] = 0;
-  iLenTotal = iLenHeader + 4; /*Longitud total*/
+
+  iLenTotal = iLenHeader + 4;
 
   /*Procedemos al envio de la trama*/
   socket_address.sll_ifindex = iIndex;
@@ -115,37 +133,6 @@ int main(int argc, char *argv[])
   socket_address.sll_addr[4] = sbMac[4];
   socket_address.sll_addr[5] = sbMac[5];
 
-  // Copiar MAC destino (6 bytes)
-  memcpy(trama, sbMac, 6);
-
-  // Copiar MAC origen (6 bytes)
-  memcpy(trama + 6, sirDatos.ifr_hwaddr.sa_data, 6);
-
-  // Ethertype (2 bytes) - por ejemplo usar 0x88B5
-  trama[12] = 0x88;
-  trama[13] = 0xB5;
-
-  // Copiar el mensaje en el payload
-  memcpy(trama + 14, argv[3], strlen(argv[3]));
-
-  // Total de bytes enviados = 14 + longitud del mensaje
-  int totalBytes = 14 + strlen(argv[3]);
-
-  // Si la trama es menor a 60 bytes, rellenar padding
-  while (totalBytes < 60)
-    trama[totalBytes++] = 0;
-  int prueba;
-
-  prueba = sendto(sockfd, trama, totalBytes, 0,
-                  (struct sockaddr *)&socket_address,
-                  sizeof(struct sockaddr_ll));
-
-  if (prueba < 0)
-    printf("FALLO AL ENVIAR\n");
-
-  printf("\nContenido enviado: \n\n");
-  vImprimeTrama(sbBufferEther);
-  /*
   iLen = sendto(sockfd, sbBufferEther, iLenTotal, 0, (struct sockaddr *)&socket_address, sizeof(struct sockaddr_ll));
   if (iLen < 0)
     printf("Send failed\n");
